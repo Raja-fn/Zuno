@@ -4,11 +4,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class ChatScreen extends StatefulWidget {
   final String chatId;
   final String otherUserId;
+  final String? initialMessage;
 
   const ChatScreen({
     super.key,
     required this.chatId,
     required this.otherUserId,
+    this.initialMessage,
   });
 
   @override
@@ -19,6 +21,14 @@ class _ChatScreenState extends State<ChatScreen> {
   final SupabaseClient _supabase = Supabase.instance.client;
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialMessage != null) {
+      _controller.text = widget.initialMessage!;
+    }
+  }
 
   String get _currentUserId =>
       _supabase.auth.currentUser!.id;

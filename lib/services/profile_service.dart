@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zuno/models/profile_data.dart';
@@ -35,17 +36,60 @@ class ProfileService {
   }
 
   Future<ProfileData?> fetchProfile(String userId) async {
-    final res = await _supabase
-        .from('profiles')
-        .select()
-        .eq('id', userId)
-        .maybeSingle();
+    try {
+      final res = await _supabase
+          .from('profiles')
+          .select()
+          .eq('id', userId)
+          .maybeSingle();
 
-    if (res == null) return null;
-    return ProfileData.fromMap(res);
+      if (res == null) return null;
+      return ProfileData.fromMap(res);
+    } catch (e) {
+      debugPrint('Error fetching profile for $userId: $e');
+
+      return ProfileData(
+        userId: userId,
+        username: 'User',
+        handle: '@user',
+        bio: '',
+        city: '',
+        college: '',
+        avatarUrl: '',
+        followersCount: 0,
+        followingCount: 0,
+      );
+    }
   }
+
+  Stream<ProfileData?> streamProfile(String userId) {
+    return _supabase
+        .from('profiles')
+        .stream(primaryKey: ['id'])
+        .eq('id', userId)
+        .map((data) => data.isEmpty ? null : ProfileData.fromMap(data.first));
+  }
+
+  Future<bool> hasProfile() async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return false;
+    
+    try {
+      final res = await _supabase
+          .from('profiles')
+          .select('id')
+          .eq('id', user.id)
+          .maybeSingle();
+      
+      return res != null;
+    } catch (e) {
+      return false;
+    }
+  }
+
   Future<void> updateProfile({
     required String username,
+    String? handle,
     required String bio,
     required String city,
     required String college,
@@ -56,17 +100,23 @@ class ProfileService {
       throw Exception('No userId available to update profile');
     }
 
+    final userHandle = handle ?? _generateHandleFromUsername(username);
+
     await _supabase.from('profiles').update({
       'username': username,
+      'handle': userHandle,
       'bio': bio,
       'city': city,
       'college': college,
     }).eq('id', uid);
   }
 
-  // ─────────────────────────
-  // FOLLOWING OPERATIONS
-  // ─────────────────────────
+  String _generateHandleFromUsername(String username) {
+    if (username.isEmpty) return '';
+    // Remove spaces, special chars, convert to lowercase, add @ prefix
+    return '@${username.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toLowerCase()}';
+  }
+
   Future<bool> isFollowing(String currentUserId, String targetUserId) async {
     try {
       final res = await _supabase
@@ -77,47 +127,76 @@ class ProfileService {
           .maybeSingle();
       return res != null;
     } catch (e) {
+      debugPrint('Error checking following status: $e');
       return false;
     }
   }
 
   Future<void> toggleFollow(String currentUserId, String targetUserId) async {
     final following = await isFollowing(currentUserId, targetUserId);
-    if (following) {
-      // Unfollow: delete the relation and decrement counts
-      final res = await _supabase
-          .from('follows')
-          .select('id')
-          .eq('follower_id', currentUserId)
-          .eq('following_id', targetUserId)
-          .maybeSingle();
-      if (res != null && res['id'] != null) {
-        await _supabase.from('follows').delete().eq('id', res['id']);
+    
+    try {
+      if (following) {
+        // Unfollow: remove relation
+        await _supabase
+            .from('follows')
+            .delete()
+            .eq('follower_id', currentUserId)
+            .eq('following_id', targetUserId);
+
+        // Update own following count
+        try {
+          final profile = await _supabase.from('profiles').select('following_count').eq('id', currentUserId).maybeSingle();
+          if (profile != null) {
+            int count = (profile['following_count'] ?? 0);
+            await _supabase.from('profiles').update({'following_count': count > 0 ? count - 1 : 0}).eq('id', currentUserId);
+          }
+        } catch (e) {
+          debugPrint('Error updating own following count: $e');
+        }
+
+        // Update target followers count
+        try {
+          final profile = await _supabase.from('profiles').select('followers_count').eq('id', targetUserId).maybeSingle();
+          if (profile != null) {
+            int count = (profile['followers_count'] ?? 0);
+            await _supabase.from('profiles').update({'followers_count': count > 0 ? count - 1 : 0}).eq('id', targetUserId);
+          }
+        } catch (e) {
+          debugPrint('Error updating target followers count: $e');
+        }
+      } else {
+        // Follow: create relation
+        await _supabase.from('follows').insert({
+          'follower_id': currentUserId,
+          'following_id': targetUserId,
+        });
+
+        // Update own following count
+        try {
+          final profile = await _supabase.from('profiles').select('following_count').eq('id', currentUserId).maybeSingle();
+          if (profile != null) {
+            int count = (profile['following_count'] ?? 0);
+            await _supabase.from('profiles').update({'following_count': count + 1}).eq('id', currentUserId);
+          }
+        } catch (e) {
+          debugPrint('Error updating own following count: $e');
+        }
+
+        // Update target followers count
+        try {
+          final profile = await _supabase.from('profiles').select('followers_count').eq('id', targetUserId).maybeSingle();
+          if (profile != null) {
+            int count = (profile['followers_count'] ?? 0);
+            await _supabase.from('profiles').update({'followers_count': count + 1}).eq('id', targetUserId);
+          }
+        } catch (e) {
+          debugPrint('Error updating target followers count: $e');
+        }
       }
-      // Decrement counts (safe guards)
-      final targetProfile = await _supabase.from('profiles').select('followers_count').eq('id', targetUserId).maybeSingle();
-      final currentProfile = await _supabase.from('profiles').select('following_count').eq('id', currentUserId).maybeSingle();
-      int fc = (targetProfile?['followers_count'] ?? 0);
-      int mc = (currentProfile?['following_count'] ?? 0);
-      fc = fc > 0 ? fc - 1 : 0;
-      mc = mc > 0 ? mc - 1 : 0;
-      await _supabase.from('profiles').update({'followers_count': fc}).eq('id', targetUserId);
-      await _supabase.from('profiles').update({'following_count': mc}).eq('id', currentUserId);
-    } else {
-      // Follow: create relation and increment counts
-      await _supabase.from('follows').insert({
-        'follower_id': currentUserId,
-        'following_id': targetUserId,
-      });
-      // Increment counts
-      final targetProfile = await _supabase.from('profiles').select('followers_count').eq('id', targetUserId).maybeSingle();
-      final currentProfile = await _supabase.from('profiles').select('following_count').eq('id', currentUserId).maybeSingle();
-      int fc = (targetProfile?['followers_count'] ?? 0);
-      int mc = (currentProfile?['following_count'] ?? 0);
-      fc = fc + 1;
-      mc = mc + 1;
-      await _supabase.from('profiles').update({'followers_count': fc}).eq('id', targetUserId);
-      await _supabase.from('profiles').update({'following_count': mc}).eq('id', currentUserId);
+    } catch (e) {
+      debugPrint('Error in toggleFollow: $e');
+      rethrow;
     }
   }
 }

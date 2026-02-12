@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "com.example.zuno"
     compileSdk = 36
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.example.zuno"

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-
-import '../../../core/design/zuno_spacing.dart';
-import '../../../core/design/zuno_text.dart';
-import '../../../services/comment_service.dart';
+import 'package:zuno/core/design/zuno_spacing.dart';
+import 'package:zuno/core/design/zuno_text.dart';
+import 'package:zuno/services/comment_service.dart';
 
 class CommentInput extends StatefulWidget {
   final String postId;

@@ -1,9 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/zuno_colors.dart';
 import '../../services/storage_service.dart';
-import '../../services/feed_service.dart';
+import '../../services/post_service.dart';
 import 'mood_selector.dart';
 
 class RealtimePostScreen extends StatefulWidget {
@@ -19,7 +20,7 @@ class _RealtimePostScreenState extends State<RealtimePostScreen> {
 
   final picker = ImagePicker();
   final storageService = StorageService();
-  final feedService = FeedService();
+  final postService = PostService();
 
   Future<void> pickImage() async {
     final picked = await picker.pickImage(source: ImageSource.camera);
@@ -32,9 +33,22 @@ class _RealtimePostScreenState extends State<RealtimePostScreen> {
     if (image == null) return;
 
     final imageUrl = await storageService.uploadPostImage(image!);
-    await feedService.createPost(
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    
+    // Get username from profile
+    final profileRes = await Supabase.instance.client
+        .from('profiles')
+        .select('username')
+        .eq('id', user.id)
+        .maybeSingle();
+    final username = profileRes?['username'] ?? 'Unknown';
+    
+    await postService.createPost(
       imageUrl: imageUrl,
-      mood: selectedMood,
+      caption: selectedMood,
+      username: username,
+      topics: [],
     );
 
     if (mounted) {

@@ -22,7 +22,7 @@ class LeaderboardScreen extends StatelessWidget {
         ),
       ),
       body: FutureBuilder<List<PostData>>(
-        future: PostService().fetchPosts(),
+        future: PostService().fetchPostsAsPostData(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -59,7 +59,7 @@ class LeaderboardScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),

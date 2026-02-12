@@ -39,7 +39,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: ZunoColors.primary.withOpacity(0.6),
+                    color: ZunoColors.primary.withValues(alpha: 0.6),
                     blurRadius: 30,
                   ),
                 ],

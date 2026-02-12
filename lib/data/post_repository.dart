@@ -3,7 +3,9 @@ import '../models/post_data.dart';
 class PostRepository {
   static final List<PostData> posts = [
     PostData(
+      id: "1",
       username: "Aman",
+      caption: "Great day in the city!",
       time: "2h ago",
       imageUrl: "https://picsum.photos/400/300?1",
       likes: 120,
@@ -11,7 +13,9 @@ class PostRepository {
       community: CommunityType.city,
     ),
     PostData(
+      id: "2",
       username: "Riya",
+      caption: "College life!",
       time: "1h ago",
       imageUrl: "https://picsum.photos/400/300?2",
       likes: 95,
@@ -19,7 +23,9 @@ class PostRepository {
       community: CommunityType.college,
     ),
     PostData(
+      id: "3",
       username: "Rahul",
+      caption: "Festival vibes!",
       time: "Just now",
       imageUrl: "https://picsum.photos/400/300?3",
       likes: 210,
@@ -27,7 +33,9 @@ class PostRepository {
       community: CommunityType.festival,
     ),
     PostData(
+      id: "4",
       username: "Neha",
+      caption: "City lights",
       time: "5m ago",
       imageUrl: "https://picsum.photos/400/300?4",
       likes: 60,

@@ -30,4 +30,14 @@ class CommentService {
       'content': content,
     });
   }
+
+  Future<List<CommentModel>> fetchComments(String postId) async {
+    final res = await _supabase
+        .from('comments')
+        .select()
+        .eq('post_id', postId)
+        .order('created_at');
+
+    return res.map<CommentModel>((e) => CommentModel.fromMap(e)).toList();
+  }
 }

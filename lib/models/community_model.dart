@@ -13,10 +13,10 @@ class Community {
 
   factory Community.fromMap(Map<String, dynamic> map) {
     return Community(
-      id: map['id'],
-      name: map['name'],
+      id: map['id'].toString(),
+      name: map['name'] ?? 'Unknown',
       description: map['description'] ?? '',
-      members: map['members'] ?? 0,
+      members: map['members'] ?? map['members_count'] ?? 0,
     );
   }
 }

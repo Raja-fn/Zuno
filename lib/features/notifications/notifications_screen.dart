@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zuno/services/notification_service.dart';
+import 'package:zuno/services/profile_service.dart';
 import 'package:zuno/services/chat_service.dart';
 import 'package:zuno/features/chat/chat_screen.dart';
+import 'package:zuno/features/profile/profile_screen.dart';
+import 'package:zuno/models/profile_data.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -12,12 +16,64 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   final _service = NotificationService();
-  late Future<List<Map<String, dynamic>>> _future;
+  final _supabase = Supabase.instance.client;
+  
+  // Track follow states for each user
+  final Map<String, bool> _followStates = {};
+  final Map<String, bool> _followingLoading = {};
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchNotifications();
+  }
+
+  Future<void> _checkFollowStatus(String userId) async {
+    if (_followStates.containsKey(userId)) return;
+    
+    final currentUserId = _supabase.auth.currentUser?.id;
+    if (currentUserId == null) return;
+    
+    try {
+      final isFollowing = await ProfileService().isFollowing(currentUserId, userId);
+      if (mounted) {
+        setState(() {
+          _followStates[userId] = isFollowing;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error checking follow status: $e');
+    }
+  }
+
+  Future<void> _toggleFollow(String userId) async {
+    final currentUserId = _supabase.auth.currentUser?.id;
+    if (currentUserId == null) return;
+    
+    setState(() {
+      _followingLoading[userId] = true;
+    });
+    
+    try {
+      await ProfileService().toggleFollow(currentUserId, userId);
+      final newStatus = await ProfileService().isFollowing(currentUserId, userId);
+      
+      if (mounted) {
+        setState(() {
+          _followStates[userId] = newStatus;
+          _followingLoading[userId] = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error toggling follow: $e');
+      if (mounted) {
+        setState(() {
+          _followingLoading[userId] = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to follow user')),
+        );
+      }
+    }
   }
 
   IconData _iconForType(String type) {
@@ -35,34 +91,67 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  String _titleForType(String type) {
+  Color _colorForType(String type) {
     switch (type) {
       case 'like':
-        return "New Like";
+        return Colors.red;
       case 'follow':
-        return "New Follower";
+        return Colors.blue;
       case 'comment':
-        return "New Comment";
+        return Colors.green;
       case 'message':
-        return "New Message";
+        return Colors.purple;
       default:
-        return "Notification";
+        return Colors.grey;
     }
   }
 
   String _messageForType(String type, String actor) {
     switch (type) {
       case 'like':
-        return "$actor liked your post";
+        return "liked your post";
       case 'follow':
-        return "$actor started following you";
+        return "started following you";
       case 'comment':
-        return "$actor commented on your post";
+        return "commented on your post";
       case 'message':
-        return "$actor sent you a message";
+        return "sent you a message";
       default:
-        return "You have a new notification";
+        return "sent you a notification";
     }
+  }
+
+  Widget _buildFollowButton(String userId) {
+    final isFollowing = _followStates[userId] ?? false;
+    final isLoading = _followingLoading[userId] ?? false;
+    
+    return GestureDetector(
+      onTap: isLoading ? null : () => _toggleFollow(userId),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        decoration: BoxDecoration(
+          color: isFollowing ? Colors.grey.shade200 : Colors.blue,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isFollowing ? Colors.grey.shade300 : Colors.blue,
+          ),
+        ),
+        child: isLoading
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              )
+            : Text(
+                isFollowing ? 'Following' : 'Follow Back',
+                style: TextStyle(
+                  color: isFollowing ? Colors.black87 : Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+      ),
+    );
   }
 
   @override
@@ -81,21 +170,45 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ),
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
+      body: StreamBuilder<List<Map<String, dynamic>>>(
+        stream: _service.streamNotifications(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
           if (snap.hasError) {
-            return Center(child: Text(snap.error.toString()));
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('Error: ${snap.error.toString()}'),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () => setState(() {}),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
           }
 
           final notifications = snap.data ?? [];
 
           if (notifications.isEmpty) {
-            return const Center(child: Text("No notifications yet"));
+            return const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.notifications_none, size: 64, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text(
+                    "No notifications yet",
+                    style: TextStyle(color: Colors.grey, fontSize: 16),
+                  ),
+                ],
+              ),
+            );
           }
 
           return ListView.builder(
@@ -103,31 +216,72 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             itemCount: notifications.length,
             itemBuilder: (context, index) {
               final n = notifications[index];
+              final type = n['type'] ?? 'notification';
 
-              final actor = n['actor']?['email']
-                  ?.split('@')
-                  .first ??
-                  'Someone';
+              // Get actor data
+              String actorName = 'Someone';
+              String? actorHandle;
+              String? actorAvatar;
+              String? actorId;
 
-              final senderId = n['actor_id'];
+              if (n['actor'] != null && n['actor'] is Map) {
+                actorName = n['actor']['username'] ?? 'Someone';
+                actorHandle = n['actor']['handle'];
+                actorAvatar = n['actor']['avatar_url'];
+                actorId = n['actor']['id'] ?? n['actor_id'];
+              } else {
+                actorId = n['actor_id'] ?? n['user_id'] ?? n['from_user_id'] ?? n['sender_id'];
+              }
+
+              // Check follow status for follow notifications
+              if (type == 'follow' && actorId != null) {
+                _checkFollowStatus(actorId);
+              }
 
               return GestureDetector(
                 onTap: () async {
                   await _service.markAsRead(n['id']);
 
-                  if (n['type'] == 'message' && senderId != null) {
-                    final chatId = await ChatService().getOrCreateChat(
-                      otherUserId: senderId, currentUserId: '',
-                    );
+                  // Navigate based on type
+                  if (type == 'message' && actorId != null) {
+                    final currentUserId = _supabase.auth.currentUser?.id;
+                    if (currentUserId != null) {
+                      final chatId = await ChatService().getOrCreateChat(
+                        otherUserId: actorId!,
+                        currentUserId: currentUserId,
+                      );
 
-                    if (!mounted) return;
+                      if (!mounted) return;
 
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ChatScreen(
+                            chatId: chatId,
+                            otherUserId: actorId!,
+                          ),
+                        ),
+                      );
+                    }
+                  } else if (actorId != null && (type == 'follow' || type == 'like' || type == 'comment')) {
+                    // Create minimal profile data from notification if available
+                    ProfileData? initialProfile;
+                    if (n['actor'] != null && n['actor'] is Map) {
+                      try {
+                        final actorMap = n['actor'] as Map<String, dynamic>;
+                        // Ensure ID is present
+                        actorMap['id'] = actorMap['id'] ?? actorId;
+                        initialProfile = ProfileData.fromMap(actorMap);
+                      } catch (_) {}
+                    }
+                    
+                    // Navigate to user profile
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => ChatScreen(
-                          chatId: chatId,
-                          otherUserId: senderId,
+                        builder: (_) => ProfileScreen(
+                          userId: actorId!,
+                          initialProfile: initialProfile,
                         ),
                       ),
                     );
@@ -135,54 +289,103 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 },
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color:
-                    n['is_read'] ? Colors.white : Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(16),
+                    color: n['is_read'] ? Colors.white : Colors.blue.shade50,
+                    borderRadius: BorderRadius.circular(12),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
+                        color: Colors.black.withValues(alpha: 0.05),
                         blurRadius: 10,
-                        offset: const Offset(0, 6),
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        backgroundColor: Colors.grey.shade200,
-                        child: Icon(
-                          _iconForType(n['type']),
-                          color: Colors.black,
-                        ),
+                      // Avatar with notification icon badge
+                      Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 24,
+                            backgroundImage: actorAvatar != null
+                                ? NetworkImage(actorAvatar)
+                                : null,
+                            backgroundColor: Colors.grey.shade300,
+                            child: actorAvatar == null
+                                ? const Icon(Icons.person, color: Colors.white)
+                                : null,
+                          ),
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: _colorForType(type),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2),
+                              ),
+                              child: Icon(
+                                _iconForType(type),
+                                size: 12,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(width: 12),
+                      
+                      // Content
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              _titleForType(n['type']),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                            RichText(
+                              text: TextSpan(
+                                style: const TextStyle(
+                                  color: Colors.black87,
+                                  fontSize: 14,
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: actorName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: ' ${_messageForType(type, actorName)}',
+                                  ),
+                                ],
                               ),
                             ),
+                            if (actorHandle != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                actorHandle,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 4),
                             Text(
-                              _messageForType(n['type'], actor),
-                              style: const TextStyle(color: Colors.grey),
+                              _timeAgo(n['created_at']),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey.shade500,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      Text(
-                        _timeAgo(n['created_at']),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
+                      
+                      // Action button (for follow notifications)
+                      if (type == 'follow' && actorId != null)
+                        _buildFollowButton(actorId),
                     ],
                   ),
                 ),
@@ -199,8 +402,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final diff = DateTime.now().difference(time);
 
     if (diff.inMinutes < 1) return "Just now";
-    if (diff.inMinutes < 60) return "${diff.inMinutes} min ago";
-    if (diff.inHours < 24) return "${diff.inHours} hr ago";
-    return "${diff.inDays} day ago";
+    if (diff.inMinutes < 60) return "${diff.inMinutes}m";
+    if (diff.inHours < 24) return "${diff.inHours}h";
+    if (diff.inDays < 7) return "${diff.inDays}d";
+    return "${(diff.inDays / 7).floor()}w";
   }
 }

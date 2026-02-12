@@ -43,9 +43,9 @@ class _MoodDiscoveryState extends State<MoodDiscovery> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               margin: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
-                color: active ? Colors.transparent : Colors.white.withOpacity(0.25),
+                color: active ? Colors.transparent : Colors.white.withValues(alpha: 0.25),
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: Colors.white.withOpacity(0.6)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
                 boxShadow: active
                     ? [BoxShadow(color: Colors.cyanAccent, blurRadius: 12, spreadRadius: 2)]
                     : [],

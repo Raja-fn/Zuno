@@ -28,26 +28,48 @@ class ChatService {
   Future<String> getOrCreateChat({
     required String otherUserId, required String currentUserId,
   }) async {
-    final existing = await _supabase
-        .from('direct_message_threads')
-        .select()
-        .or(
-      'and(user1.eq.$currentUserId,user2.eq.$otherUserId),'
-          'and(user1.eq.$otherUserId,user2.eq.$currentUserId)',
-    )
-        .maybeSingle();
+    try {
+      final existing = await _supabase
+          .from('direct_message_threads')
+          .select()
+          .or(
+        'and(user1.eq.$currentUserId,user2.eq.$otherUserId),'
+            'and(user1.eq.$otherUserId,user2.eq.$currentUserId)',
+      )
+          .maybeSingle();
 
-    if (existing != null) return existing['id'];
+      if (existing != null) return existing['id'];
 
-    final created = await _supabase
-        .from('direct_message_threads')
-        .insert({
-      'user1': currentUserId,
-      'user2': otherUserId,
-    })
-        .select()
-        .single();
+      final created = await _supabase
+          .from('direct_message_threads')
+          .insert({
+        'user1': currentUserId,
+        'user2': otherUserId,
+      })
+          .select()
+          .single();
 
-    return created['id'];
+      // Initialize read state for both users
+      try {
+        await _supabase.from('message_reads').insert([
+          {
+            'chat_id': created['id'],
+            'user_id': currentUserId,
+          },
+          {
+            'chat_id': created['id'],
+            'user_id': otherUserId,
+          },
+        ]);
+      } catch (e) {
+        // If message_reads table doesn't exist or fails, continue anyway
+        print('Warning: Could not initialize message_reads: $e');
+      }
+
+      return created['id'];
+    } catch (e) {
+      print('Error in getOrCreateChat: $e');
+      rethrow;
+    }
   }
 }

@@ -36,4 +36,12 @@ class FollowService {
 
     return res != null;
   }
+
+  Future<void> followUser(String userId) async {
+    await follow(userId);
+  }
+
+  Future<void> unfollowUser(String userId) async {
+    await unfollow(userId);
+  }
 }

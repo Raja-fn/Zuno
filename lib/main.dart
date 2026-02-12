@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zuno/features/auth/auth_gate.dart';
+import 'package:zuno/core/design/zuno_theme.dart';
+import 'package:zuno/features/splash/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,11 +22,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: AuthGate(),
-      // Global typography: Open Sans by Google Fonts (professional, clean)
-      theme: ThemeData.light().copyWith(
-        textTheme: GoogleFonts.openSansTextTheme(ThemeData.light().textTheme),
-      ),
+      home: const SplashScreen(),
+      theme: ZunoTheme.lightTheme,
     );
   }
 }

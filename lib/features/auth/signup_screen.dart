@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../services/auth_service.dart';
 import '../navigation/main_navigation.dart';
 import 'login_screen.dart';
-import '../profile/profile_setup_screen.dart';
 
 
 class SignupScreen extends StatefulWidget {
@@ -34,7 +34,7 @@ class _SignupScreenState extends State<SignupScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => const ProfileSetupScreen(),
+          builder: (_) => const MainNavigation(),
         ),
       );
 
@@ -49,92 +49,117 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9F9),
+      // Background handled by theme
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                "ZUNO",
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.5,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Logo
+                Text(
+                  'Zuno',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.grandHotel(
+                    fontSize: 64,
+                    color: theme.textTheme.displayLarge?.color,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-
-              // EMAIL
-              TextField(
-                controller: emailCtrl,
-                decoration: const InputDecoration(
-                  hintText: "Email",
-                  filled: true,
+                const SizedBox(height: 8),
+                Text(
+                  'Sign up to see photos and videos from your friends.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-
-              // USERNAME
-              TextField(
-                controller: usernameCtrl,
-                decoration: const InputDecoration(
-                  hintText: "Username",
-                  filled: true,
+                const SizedBox(height: 48),
+                
+                // Email Field
+                TextField(
+                  controller: emailCtrl,
+                  decoration: const InputDecoration(
+                    hintText: 'Email',
+                    prefixIcon: Icon(Icons.email_outlined),
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
                 ),
-              ),
-              const SizedBox(height: 12),
-
-              // PASSWORD
-              TextField(
-                controller: passCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  hintText: "Password",
-                  filled: true,
+                const SizedBox(height: 16),
+                
+                // Username Field
+                TextField(
+                  controller: usernameCtrl,
+                  decoration: const InputDecoration(
+                    hintText: 'Username',
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                  textInputAction: TextInputAction.next,
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              // SIGNUP BUTTON
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
+                const SizedBox(height: 16),
+                
+                // Password Field
+                TextField(
+                  controller: passCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Password',
+                    prefixIcon: Icon(Icons.lock_outline),
+                  ),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _signup(),
+                ),
+                
+                const SizedBox(height: 24),
+                
+                // Signup Button
+                ElevatedButton(
                   onPressed: loading ? null : _signup,
+                  // Style from Theme
                   child: loading
-                      ? const CircularProgressIndicator()
-                      : const Text("Sign up"),
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text('Sign Up'),
                 ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // LOGIN LINK
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text("Already have an account? "),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const LoginScreen(),
-                        ),
-                      );
-                    },
-                    child: const Text(
-                      "Login",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                
+                const SizedBox(height: 32),
+                
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Already have an account?',
+                      style: TextStyle(color: theme.textTheme.bodyMedium?.color),
                     ),
-                  )
-                ],
-              )
-            ],
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        );
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.primary,
+                        textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      child: const Text('Log in'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,3 +1,9 @@
+enum CommunityType {
+  city,
+  college,
+  festival,
+}
+
 class PostData {
   final String id;
   final String username;
@@ -6,6 +12,7 @@ class PostData {
   final int likes;
   final int comments;
   final String time;
+  final CommunityType? community;
 
   PostData({
     required this.id,
@@ -15,6 +22,7 @@ class PostData {
     required this.likes,
     required this.comments,
     required this.time,
+    this.community,
   });
 
   factory PostData.fromMap(Map<String, dynamic> map) {
@@ -26,6 +34,12 @@ class PostData {
       likes: map['likes'] ?? 0,
       comments: map['comments'] ?? 0,
       time: map['created_at'] ?? '',
+      community: map['community'] != null 
+          ? CommunityType.values.firstWhere(
+              (e) => e.name == map['community'],
+              orElse: () => CommunityType.city,
+            )
+          : null,
     );
   }
 }

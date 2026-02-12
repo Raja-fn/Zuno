@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../core/design/zuno_text.dart';
-import '../../../core/design/zuno_spacing.dart';
-import '../models/comment_data.dart';
+import 'package:zuno/core/design/zuno_text.dart';
+import 'package:zuno/core/design/zuno_spacing.dart';
+import 'package:zuno/features/comments/models/comment_model.dart';
 
 class CommentTile extends StatelessWidget {
   final CommentModel comment;

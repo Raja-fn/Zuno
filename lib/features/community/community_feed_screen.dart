@@ -1,84 +1,88 @@
 import 'package:flutter/material.dart';
-import '../../shared/post_card.dart';
-import '../../services/post_service.dart';
-import '../../models/post_data.dart';
+import 'package:zuno/models/community_model.dart';
+import 'package:zuno/features/feed/models/post_model.dart';
+import 'package:zuno/services/post_service.dart';
+import 'package:zuno/shared/post_card.dart';
 
 class CommunityFeedScreen extends StatefulWidget {
-  final String title;
-  final String community;
-
-  const CommunityFeedScreen({
-    super.key,
-    required this.title,
-    required this.community,
-  });
+  final Community community;
+  const CommunityFeedScreen({Key? key, required this.community}) : super(key: key);
 
   @override
   State<CommunityFeedScreen> createState() => _CommunityFeedScreenState();
 }
 
 class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
-  late Future<List<PostData>> _postsFuture;
+  List<PostModel> _posts = [];
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _postsFuture =
-        PostService().fetchPostsByCommunity(widget.community);
+    _loadPosts();
+  }
+
+  Future<void> _loadPosts() async {
+    try {
+      final posts = await PostService().fetchPostsByCommunity(widget.community.name);
+      if (mounted) {
+        setState(() {
+          _posts = posts;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading community posts: $e');
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9F9),
-
       appBar: AppBar(
+        title: Text(widget.community.name),
         backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
         elevation: 0,
-        title: Text(
-          widget.title,
-          style: const TextStyle(
-            color: Colors.black,
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
       ),
-
-      body: FutureBuilder<List<PostData>>(
-        future: _postsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-
-          if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(
-              child: Text("No posts in this community yet"),
-            );
-          }
-
-          final posts = snapshot.data!;
-
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: posts.length,
-            itemBuilder: (context, index) {
-              final post = posts[index];
-              return PostCard(
-                postId: post.id,
-                username: post.username,
-                time: post.time,
-                imageUrl: post.imageUrl,
-                likes: post.likes,
-                comments: post.comments,
-              );
-            },
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _posts.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.forum_outlined, size: 64, color: Colors.grey.shade300),
+                      const SizedBox(height: 16),
+                      Text(
+                        'No posts in ${widget.community.name} yet',
+                        style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: _posts.length,
+                  itemBuilder: (context, index) {
+                    return PostCard(post: _posts[index]);
+                  },
+                ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          // Navigate to create post with pre-selected topic?
+          // For now just show snackbar or basic compose
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Posting to community coming soon!')),
           );
         },
+        label: const Text('Post'),
+        icon: const Icon(Icons.edit),
+        backgroundColor: Colors.blueAccent,
       ),
     );
   }
